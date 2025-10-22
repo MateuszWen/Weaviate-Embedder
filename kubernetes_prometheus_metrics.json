@@ -1,0 +1,618 @@
+[
+  {
+    "metric_name": "container_cpu_usage_seconds_total",
+    "source": "cAdvisor",
+    "description": "Całkowity czas CPU zużyty przez kontener w sekundach. Jest to metryka licznikowa (counter), która zawsze rośnie.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw Kubernetes, w której działa pod."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda zawierającego kontener."
+      },
+      "container": {
+        "type": "string",
+        "description": "Nazwa kontenera w podzie."
+      },
+      "node": {
+        "type": "string",
+        "description": "Nazwa węzła, na którym działa kontener."
+      },
+      "image": {
+        "type": "string",
+        "description": "Obraz kontenera."
+      }
+    },
+    "use_cases": [
+      "Obliczanie zużycia CPU w czasie (użyj funkcji rate() lub irate())",
+      "Monitorowanie trendów zużycia zasobów",
+      "Identyfikacja kontenerów z wysokim obciążeniem CPU"
+    ],
+    "example_queries": [
+      "rate(container_cpu_usage_seconds_total{namespace='production'}[5m])",
+      "sum(rate(container_cpu_usage_seconds_total[5m])) by (pod)"
+    ]
+  },
+  {
+    "metric_name": "container_memory_usage_bytes",
+    "source": "cAdvisor",
+    "description": "Aktualne zużycie pamięci przez kontener w bajtach. Metryka typu gauge.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw Kubernetes."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "container": {
+        "type": "string",
+        "description": "Nazwa kontenera."
+      },
+      "node": {
+        "type": "string",
+        "description": "Nazwa węzła."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie wykorzystania pamięci RAM",
+      "Wykrywanie wycieków pamięci (memory leaks)",
+      "Planowanie pojemności zasobów"
+    ],
+    "example_queries": [
+      "container_memory_usage_bytes{namespace='production'}",
+      "max_over_time(container_memory_usage_bytes[1h])"
+    ]
+  },
+  {
+    "metric_name": "container_memory_working_set_bytes",
+    "source": "cAdvisor",
+    "description": "Pamięć robocza kontenera w bajtach (używana przez Kubernetes do podejmowania decyzji o OOM).",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "container": {
+        "type": "string",
+        "description": "Nazwa kontenera."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie pamięci używanej do ustalania limitów OOM",
+      "Bardziej precyzyjna miara niż container_memory_usage_bytes"
+    ],
+    "example_queries": [
+      "container_memory_working_set_bytes{pod='my-app'}",
+      "avg_over_time(container_memory_working_set_bytes[30m])"
+    ]
+  },
+  {
+    "metric_name": "container_network_receive_bytes_total",
+    "source": "cAdvisor",
+    "description": "Całkowita liczba bajtów odebranych przez interfejs sieciowy kontenera. Metryka licznikowa.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "interface": {
+        "type": "string",
+        "description": "Nazwa interfejsu sieciowego."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie ruchu sieciowego przychodzącego",
+      "Analiza wzorców komunikacji między serwisami"
+    ],
+    "example_queries": [
+      "rate(container_network_receive_bytes_total[5m])",
+      "sum(rate(container_network_receive_bytes_total[1m])) by (namespace)"
+    ]
+  },
+  {
+    "metric_name": "container_network_transmit_bytes_total",
+    "source": "cAdvisor",
+    "description": "Całkowita liczba bajtów wysłanych przez interfejs sieciowy kontenera. Metryka licznikowa.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "interface": {
+        "type": "string",
+        "description": "Nazwa interfejsu sieciowego."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie ruchu sieciowego wychodzącego",
+      "Wykrywanie nietypowych wzorców komunikacji"
+    ],
+    "example_queries": [
+      "rate(container_network_transmit_bytes_total[5m])",
+      "topk(5, rate(container_network_transmit_bytes_total[5m]))"
+    ]
+  },
+  {
+    "metric_name": "kube_pod_container_status_restarts_total",
+    "source": "kube-state-metrics",
+    "description": "Całkowita liczba restartów kontenera. Metryka licznikowa.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "container": {
+        "type": "string",
+        "description": "Nazwa kontenera."
+      }
+    },
+    "use_cases": [
+      "Wykrywanie niestabilnych aplikacji",
+      "Monitorowanie CrashLoopBackOff",
+      "Alerty dotyczące częstych restartów"
+    ],
+    "example_queries": [
+      "increase(kube_pod_container_status_restarts_total[1h])",
+      "kube_pod_container_status_restarts_total > 5"
+    ]
+  },
+  {
+    "metric_name": "kube_pod_status_phase",
+    "source": "kube-state-metrics",
+    "description": "Faza życia poda (Pending, Running, Succeeded, Failed, Unknown).",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "phase": {
+        "type": "string",
+        "description": "Faza: Pending, Running, Succeeded, Failed, Unknown.",
+        "values": [
+          "Pending",
+          "Running",
+          "Succeeded",
+          "Failed",
+          "Unknown"
+        ]
+      }
+    },
+    "use_cases": [
+      "Monitorowanie statusu podów",
+      "Wykrywanie podów w stanie Failed lub Unknown",
+      "Liczenie podów w różnych fazach"
+    ],
+    "example_queries": [
+      "kube_pod_status_phase{phase='Failed'}",
+      "sum(kube_pod_status_phase{phase='Running'}) by (namespace)"
+    ]
+  },
+  {
+    "metric_name": "kube_pod_container_status_waiting_reason",
+    "source": "kube-state-metrics",
+    "description": "Powód, dla którego kontener znajduje się w stanie oczekiwania.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "container": {
+        "type": "string",
+        "description": "Nazwa kontenera."
+      },
+      "reason": {
+        "type": "string",
+        "description": "Powód oczekiwania (np. CrashLoopBackOff, ImagePullBackOff, ContainerCreating)."
+      }
+    },
+    "use_cases": [
+      "Diagnozowanie problemów z uruchamianiem kontenerów",
+      "Wykrywanie problemów z pobieraniem obrazów",
+      "Monitorowanie CrashLoopBackOff"
+    ],
+    "example_queries": [
+      "kube_pod_container_status_waiting_reason{reason='CrashLoopBackOff'}",
+      "count(kube_pod_container_status_waiting_reason) by (reason)"
+    ]
+  },
+  {
+    "metric_name": "kube_node_status_condition",
+    "source": "kube-state-metrics",
+    "description": "Status warunków węzła (Ready, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable).",
+    "labels": {
+      "node": {
+        "type": "string",
+        "description": "Nazwa węzła."
+      },
+      "condition": {
+        "type": "string",
+        "description": "Typ warunku (Ready, MemoryPressure, DiskPressure, itp.)."
+      },
+      "status": {
+        "type": "string",
+        "description": "Status warunku: true, false, unknown."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie dostępności węzłów",
+      "Wykrywanie problemów z pamięcią lub dyskiem na węzłach",
+      "Alerty dla węzłów w stanie NotReady"
+    ],
+    "example_queries": [
+      "kube_node_status_condition{condition='Ready', status='false'}",
+      "kube_node_status_condition{condition='MemoryPressure', status='true'}"
+    ]
+  },
+  {
+    "metric_name": "kube_deployment_status_replicas",
+    "source": "kube-state-metrics",
+    "description": "Liczba replik zdefiniowana w specyfikacji Deployment.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "deployment": {
+        "type": "string",
+        "description": "Nazwa wdrożenia."
+      }
+    },
+    "use_cases": [
+      "Porównywanie oczekiwanej i aktualnej liczby replik",
+      "Monitorowanie skalowania aplikacji"
+    ],
+    "example_queries": [
+      "kube_deployment_status_replicas{namespace='production'}",
+      "sum(kube_deployment_status_replicas) by (deployment)"
+    ]
+  },
+  {
+    "metric_name": "kube_deployment_status_replicas_available",
+    "source": "kube-state-metrics",
+    "description": "Liczba dostępnych replik w Deployment.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "deployment": {
+        "type": "string",
+        "description": "Nazwa wdrożenia."
+      }
+    },
+    "use_cases": [
+      "Weryfikacja dostępności aplikacji",
+      "Wykrywanie problemów z readiness probes",
+      "Monitorowanie procesu aktualizacji"
+    ],
+    "example_queries": [
+      "kube_deployment_status_replicas_available < kube_deployment_status_replicas",
+      "kube_deployment_status_replicas_available{deployment='my-app'}"
+    ]
+  },
+  {
+    "metric_name": "kube_deployment_status_replicas_unavailable",
+    "source": "kube-state-metrics",
+    "description": "Liczba niedostępnych replik w Deployment.",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "deployment": {
+        "type": "string",
+        "description": "Nazwa wdrożenia."
+      }
+    },
+    "use_cases": [
+      "Wykrywanie problemów podczas wdrożenia",
+      "Monitorowanie rolling updates",
+      "Alerty dla niedostępnych replik"
+    ],
+    "example_queries": [
+      "kube_deployment_status_replicas_unavailable > 0",
+      "sum(kube_deployment_status_replicas_unavailable) by (namespace)"
+    ]
+  },
+  {
+    "metric_name": "kube_pod_info",
+    "source": "kube-state-metrics",
+    "description": "Informacje o podzie (metadane jako etykiety).",
+    "labels": {
+      "namespace": {
+        "type": "string",
+        "description": "Przestrzeń nazw."
+      },
+      "pod": {
+        "type": "string",
+        "description": "Nazwa poda."
+      },
+      "pod_ip": {
+        "type": "string",
+        "description": "Adres IP poda."
+      },
+      "host_ip": {
+        "type": "string",
+        "description": "Adres IP hosta."
+      },
+      "node": {
+        "type": "string",
+        "description": "Nazwa węzła."
+      },
+      "created_by_kind": {
+        "type": "string",
+        "description": "Rodzaj obiektu, który utworzył pod (np. ReplicaSet)."
+      },
+      "created_by_name": {
+        "type": "string",
+        "description": "Nazwa obiektu, który utworzył pod."
+      }
+    },
+    "use_cases": [
+      "Join z innymi metrykami dla wzbogacenia danych",
+      "Uzyskiwanie metadanych o podach",
+      "Agregacja na podstawie węzłów lub właścicieli"
+    ],
+    "example_queries": [
+      "kube_pod_info{namespace='production'}",
+      "kube_pod_info * on(pod, namespace) group_left container_memory_usage_bytes"
+    ]
+  },
+  {
+    "metric_name": "kube_node_info",
+    "source": "kube-state-metrics",
+    "description": "Informacje o węźle (metadane jako etykiety).",
+    "labels": {
+      "node": {
+        "type": "string",
+        "description": "Nazwa węzła."
+      },
+      "kernel_version": {
+        "type": "string",
+        "description": "Wersja kernela."
+      },
+      "os_image": {
+        "type": "string",
+        "description": "Obraz systemu operacyjnego."
+      },
+      "container_runtime_version": {
+        "type": "string",
+        "description": "Wersja runtime kontenera."
+      },
+      "kubelet_version": {
+        "type": "string",
+        "description": "Wersja kubelet."
+      }
+    },
+    "use_cases": [
+      "Inwentaryzacja węzłów",
+      "Weryfikacja wersji komponentów",
+      "Join dla wzbogacenia metryk węzłów"
+    ],
+    "example_queries": [
+      "kube_node_info",
+      "count(kube_node_info) by (kubelet_version)"
+    ]
+  },
+  {
+    "metric_name": "node_cpu_seconds_total",
+    "source": "node-exporter",
+    "description": "Całkowity czas CPU na węźle w różnych trybach (user, system, idle, iowait, itd.). Metryka licznikowa.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja (zazwyczaj adres węzła)."
+      },
+      "mode": {
+        "type": "string",
+        "description": "Tryb CPU: user, system, idle, iowait, irq, softirq, steal, guest, guest_nice."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie zużycia CPU na poziomie węzła",
+      "Obliczanie procentowego wykorzystania CPU",
+      "Wykrywanie wysokiego iowait (problemy z dyskiem)"
+    ],
+    "example_queries": [
+      "rate(node_cpu_seconds_total{mode!='idle'}[5m])",
+      "avg(rate(node_cpu_seconds_total{mode='system'}[5m])) by (instance)"
+    ]
+  },
+  {
+    "metric_name": "node_memory_MemTotal_bytes",
+    "source": "node-exporter",
+    "description": "Całkowita ilość pamięci fizycznej na węźle w bajtach.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja (adres węzła)."
+      }
+    },
+    "use_cases": [
+      "Obliczanie procentowego wykorzystania pamięci",
+      "Planowanie pojemności",
+      "Baseline dla metryk pamięci"
+    ],
+    "example_queries": [
+      "node_memory_MemTotal_bytes",
+      "node_memory_MemTotal_bytes / (1024^3)"
+    ]
+  },
+  {
+    "metric_name": "node_memory_MemFree_bytes",
+    "source": "node-exporter",
+    "description": "Ilość wolnej pamięci na węźle w bajtach.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie dostępnej pamięci",
+      "Wykrywanie braków pamięci"
+    ],
+    "example_queries": [
+      "node_memory_MemFree_bytes",
+      "(node_memory_MemTotal_bytes - node_memory_MemFree_bytes) / node_memory_MemTotal_bytes * 100"
+    ]
+  },
+  {
+    "metric_name": "node_memory_MemAvailable_bytes",
+    "source": "node-exporter",
+    "description": "Szacunkowa ilość pamięci dostępnej dla nowych aplikacji bez użycia swap.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      }
+    },
+    "use_cases": [
+      "Bardziej precyzyjna miara dostępnej pamięci niż MemFree",
+      "Uwzględnia pamięć w cache, która może być szybko zwolniona"
+    ],
+    "example_queries": [
+      "node_memory_MemAvailable_bytes",
+      "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100"
+    ]
+  },
+  {
+    "metric_name": "node_filesystem_avail_bytes",
+    "source": "node-exporter",
+    "description": "Dostępna przestrzeń dyskowa w bajtach dla użytkowników nie-root.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      },
+      "device": {
+        "type": "string",
+        "description": "Urządzenie (np. /dev/sda1)."
+      },
+      "mountpoint": {
+        "type": "string",
+        "description": "Punkt montowania (np. /)."
+      },
+      "fstype": {
+        "type": "string",
+        "description": "Typ systemu plików (np. ext4, xfs)."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie wolnego miejsca na dysku",
+      "Alerty o niskim poziomie przestrzeni dyskowej",
+      "Planowanie pojemności"
+    ],
+    "example_queries": [
+      "node_filesystem_avail_bytes{mountpoint='/'}",
+      "node_filesystem_avail_bytes / node_filesystem_size_bytes * 100"
+    ]
+  },
+  {
+    "metric_name": "node_filesystem_size_bytes",
+    "source": "node-exporter",
+    "description": "Całkowity rozmiar systemu plików w bajtach.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      },
+      "device": {
+        "type": "string",
+        "description": "Urządzenie."
+      },
+      "mountpoint": {
+        "type": "string",
+        "description": "Punkt montowania."
+      },
+      "fstype": {
+        "type": "string",
+        "description": "Typ systemu plików."
+      }
+    },
+    "use_cases": [
+      "Bazowa wartość dla obliczeń wykorzystania dysku",
+      "Inwentaryzacja zasobów dyskowych"
+    ],
+    "example_queries": [
+      "node_filesystem_size_bytes",
+      "sum(node_filesystem_size_bytes) by (instance)"
+    ]
+  },
+  {
+    "metric_name": "node_disk_read_bytes_total",
+    "source": "node-exporter",
+    "description": "Całkowita liczba bajtów odczytanych z dysku. Metryka licznikowa.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      },
+      "device": {
+        "type": "string",
+        "description": "Urządzenie dyskowe (np. sda, nvme0n1)."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie operacji I/O dysku",
+      "Wykrywanie wąskich gardeł dyskowych",
+      "Analiza wzorców dostępu do dysku"
+    ],
+    "example_queries": [
+      "rate(node_disk_read_bytes_total[5m])",
+      "sum(rate(node_disk_read_bytes_total[5m])) by (instance)"
+    ]
+  },
+  {
+    "metric_name": "node_disk_written_bytes_total",
+    "source": "node-exporter",
+    "description": "Całkowita liczba bajtów zapisanych na dysku. Metryka licznikowa.",
+    "labels": {
+      "instance": {
+        "type": "string",
+        "description": "Instancja."
+      },
+      "device": {
+        "type": "string",
+        "description": "Urządzenie dyskowe."
+      }
+    },
+    "use_cases": [
+      "Monitorowanie operacji zapisu na dysku",
+      "Wykrywanie wysokiej aktywności zapisu",
+      "Analiza obciążenia dysku"
+    ],
+    "example_queries": [
+      "rate(node_disk_written_bytes_total[5m])",
+      "topk(3, rate(node_disk_written_bytes_total[5m]))"
+    ]
+  }
+]

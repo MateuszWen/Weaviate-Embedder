@@ -1,0 +1,950 @@
+[
+  {
+    "function_name": "abs",
+    "category": "Transformation",
+    "description": "Zwraca wektor zawierający wszystkie wartości próbek float przekonwertowane na ich wartość bezwzględną. Próbki histogramów są ignorowane.",
+    "signature": "abs(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor chwilowy z wartościami float."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Normalizacja wartości ujemnych",
+      "Obliczanie różnic bezwzględnych"
+    ],
+    "example": "abs(temperature_celsius)"
+  },
+  {
+    "function_name": "absent",
+    "category": "Detection",
+    "description": "Zwraca pusty wektor jeśli przekazany wektor ma jakiekolwiek elementy, oraz wektor 1-elementowy z wartością 1 jeśli przekazany wektor jest pusty. Użyteczne do alertów o braku metryk.",
+    "signature": "absent(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do sprawdzenia."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Alerty o braku danych z serwisu",
+      "Wykrywanie przestojów w zbieraniu metryk"
+    ],
+    "example": "absent(up{job='critical-service'})"
+  },
+  {
+    "function_name": "absent_over_time",
+    "category": "Detection",
+    "description": "Zwraca pusty wektor jeśli wektor zakresowy ma jakiekolwiek elementy w określonym czasie, oraz wektor 1-elementowy z wartością 1 jeśli nie ma elementów.",
+    "signature": "absent_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy do sprawdzenia."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wykrywanie przerw w zbieraniu metryk",
+      "Alerty o długotrwałym braku danych"
+    ],
+    "example": "absent_over_time(up{job='my-service'}[1h])"
+  },
+  {
+    "function_name": "rate",
+    "category": "Rate/Increase",
+    "description": "Oblicza średnią szybkość wzrostu na sekundę dla szeregów czasowych w wektorze zakresowym. Automatycznie koryguje resetowania liczników. Najlepsza dla liczników (counters).",
+    "signature": "rate(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z licznikiem."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie żądań na sekundę",
+      "Monitorowanie prędkości wzrostu metryk",
+      "Podstawa dla większości alertów na licznikach"
+    ],
+    "example": "rate(http_requests_total[5m])"
+  },
+  {
+    "function_name": "irate",
+    "category": "Rate/Increase",
+    "description": "Oblicza chwilową szybkość wzrostu na podstawie dwóch ostatnich punktów danych. Lepszy dla wykresów zmiennych, szybkich liczników. Nie dla alertów.",
+    "signature": "irate(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z licznikiem."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wykresy dla zmiennych, szybkich liczników",
+      "Wykrywanie nagłych skoków w metrykach"
+    ],
+    "example": "irate(http_requests_total{job='api-server'}[5m])"
+  },
+  {
+    "function_name": "increase",
+    "category": "Rate/Increase",
+    "description": "Oblicza przyrost wartości w szeregu czasowym w wektorze zakresowym. Koryguje resetowania liczników. Ekstrapoluje do pełnego zakresu czasu.",
+    "signature": "increase(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z licznikiem."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Liczenie całkowitego przyrostu w czasie",
+      "Obliczanie liczby żądań w okresie",
+      "Bardziej czytelne niż rate() dla raportów"
+    ],
+    "example": "increase(http_requests_total{job='api-server'}[5m])"
+  },
+  {
+    "function_name": "sum",
+    "category": "Aggregation",
+    "description": "Agreguje wartości poprzez sumowanie. Można grupować po etykietach używając 'by' lub wykluczać etykiety używając 'without'.",
+    "signature": "sum(v instant-vector) [by|without (label_list)]",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do agregacji."
+      },
+      {
+        "name": "by/without",
+        "type": "clause",
+        "required": false,
+        "description": "Opcjonalna klauzula grupowania."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Sumowanie metryk z wielu podów",
+      "Agregacja na poziomie przestrzeni nazw lub klastra",
+      "Obliczanie całkowitego zużycia zasobów"
+    ],
+    "example": "sum(rate(http_requests_total[5m])) by (status)"
+  },
+  {
+    "function_name": "avg",
+    "category": "Aggregation",
+    "description": "Oblicza średnią wartość.",
+    "signature": "avg(v instant-vector) [by|without (label_list)]",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do agregacji."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie średniego zużycia CPU",
+      "Średni czas odpowiedzi",
+      "Średnie obciążenie węzłów"
+    ],
+    "example": "avg(rate(container_cpu_usage_seconds_total[5m])) by (namespace)"
+  },
+  {
+    "function_name": "max",
+    "category": "Aggregation",
+    "description": "Zwraca maksymalną wartość.",
+    "signature": "max(v instant-vector) [by|without (label_list)]",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do agregacji."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie maksymalnego zużycia zasobów",
+      "Wykrywanie skoków w metrykach",
+      "Identyfikacja najbardziej obciążonych komponentów"
+    ],
+    "example": "max(container_memory_usage_bytes) by (pod)"
+  },
+  {
+    "function_name": "min",
+    "category": "Aggregation",
+    "description": "Zwraca minimalną wartość.",
+    "signature": "min(v instant-vector) [by|without (label_list)]",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do agregacji."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie najmniej obciążonych węzłów",
+      "Wykrywanie najniższych wartości w grupie",
+      "Bazowa linia (baseline) dla metryk"
+    ],
+    "example": "min(node_memory_MemAvailable_bytes) by (instance)"
+  },
+  {
+    "function_name": "count",
+    "category": "Aggregation",
+    "description": "Zlicza liczbę elementów w wektorze.",
+    "signature": "count(v instant-vector) [by|without (label_list)]",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do zliczenia."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Liczenie aktywnych podów",
+      "Liczenie wystąpień określonego warunku",
+      "Monitoring liczby instancji"
+    ],
+    "example": "count(up{job='my-service'} == 1)"
+  },
+  {
+    "function_name": "topk",
+    "category": "Aggregation",
+    "description": "Zwraca k największych elementów według wartości próbki.",
+    "signature": "topk(k scalar, v instant-vector)",
+    "parameters": [
+      {
+        "name": "k",
+        "type": "scalar",
+        "required": true,
+        "description": "Liczba elementów do zwrócenia."
+      },
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do przeszukania."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie top N podów według zużycia zasobów",
+      "Identyfikacja najbardziej obciążonych węzłów",
+      "Ranking najbardziej aktywnych serwisów"
+    ],
+    "example": "topk(5, rate(http_requests_total[5m]))"
+  },
+  {
+    "function_name": "bottomk",
+    "category": "Aggregation",
+    "description": "Zwraca k najmniejszych elementów według wartości próbki.",
+    "signature": "bottomk(k scalar, v instant-vector)",
+    "parameters": [
+      {
+        "name": "k",
+        "type": "scalar",
+        "required": true,
+        "description": "Liczba elementów do zwrócenia."
+      },
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do przeszukania."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie najmniej wykorzystanych zasobów",
+      "Identyfikacja podów z najniższym ruchem",
+      "Wykrywanie anomalii (zbyt niskie wartości)"
+    ],
+    "example": "bottomk(3, container_memory_usage_bytes)"
+  },
+  {
+    "function_name": "avg_over_time",
+    "category": "Over Time",
+    "description": "Średnia wartość wszystkich próbek w określonym interwale.",
+    "signature": "avg_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wygładzanie zmiennych metryk",
+      "Obliczanie średniej w czasie",
+      "Redukcja szumu w danych"
+    ],
+    "example": "avg_over_time(node_cpu_seconds_total[1h])"
+  },
+  {
+    "function_name": "min_over_time",
+    "category": "Over Time",
+    "description": "Minimalna wartość wszystkich próbek float w określonym interwale.",
+    "signature": "min_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie najniższej wartości w okresie",
+      "Bazowa linia dla metryk",
+      "Wykrywanie minimów"
+    ],
+    "example": "min_over_time(container_memory_usage_bytes[24h])"
+  },
+  {
+    "function_name": "max_over_time",
+    "category": "Over Time",
+    "description": "Maksymalna wartość wszystkich próbek float w określonym interwale.",
+    "signature": "max_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Znajdowanie szczytów zużycia zasobów",
+      "Planowanie pojemności",
+      "Wykrywanie maksymalnego obciążenia"
+    ],
+    "example": "max_over_time(container_memory_usage_bytes[1w])"
+  },
+  {
+    "function_name": "sum_over_time",
+    "category": "Over Time",
+    "description": "Suma wszystkich próbek w określonym interwale.",
+    "signature": "sum_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Sumowanie wartości w czasie",
+      "Całkowita liczba zdarzeń w okresie"
+    ],
+    "example": "sum_over_time(my_metric[1h])"
+  },
+  {
+    "function_name": "count_over_time",
+    "category": "Over Time",
+    "description": "Liczba wszystkich próbek w określonym interwale.",
+    "signature": "count_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Liczenie punktów danych",
+      "Wykrywanie luk w danych",
+      "Weryfikacja częstotliwości scrapowania"
+    ],
+    "example": "count_over_time(up[1h])"
+  },
+  {
+    "function_name": "quantile_over_time",
+    "category": "Over Time",
+    "description": "Kwantyl φ (0 ≤ φ ≤ 1) wszystkich próbek float w określonym interwale.",
+    "signature": "quantile_over_time(φ scalar, v range-vector)",
+    "parameters": [
+      {
+        "name": "φ",
+        "type": "scalar",
+        "required": true,
+        "description": "Kwantyl do obliczenia (0.0 - 1.0)."
+      },
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie percentyli (95th, 99th)",
+      "Analiza rozkładu wartości",
+      "SLA monitoring"
+    ],
+    "example": "quantile_over_time(0.95, http_request_duration_seconds[5m])"
+  },
+  {
+    "function_name": "stddev_over_time",
+    "category": "Over Time",
+    "description": "Odchylenie standardowe populacji wszystkich próbek float w interwale.",
+    "signature": "stddev_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wykrywanie zmienności metryk",
+      "Identyfikacja anomalii statystycznych",
+      "Analiza stabilności systemu"
+    ],
+    "example": "stddev_over_time(response_time_seconds[10m])"
+  },
+  {
+    "function_name": "last_over_time",
+    "category": "Over Time",
+    "description": "Najbardziej aktualna próbka w określonym interwale.",
+    "signature": "last_over_time(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Pobieranie ostatniej znanej wartości",
+      "Wypełnianie luk w danych",
+      "Sprawdzanie ostatniego stanu"
+    ],
+    "example": "last_over_time(up{job='my-service'}[1h])"
+  },
+  {
+    "function_name": "histogram_quantile",
+    "category": "Histogram",
+    "description": "Oblicza kwantyl φ z histogramu klasycznego lub natywnego.",
+    "signature": "histogram_quantile(φ scalar, b instant-vector)",
+    "parameters": [
+      {
+        "name": "φ",
+        "type": "scalar",
+        "required": true,
+        "description": "Kwantyl (0.0 - 1.0)."
+      },
+      {
+        "name": "b",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z bucketami histogramu (etykieta 'le')."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie percentyli czasu odpowiedzi",
+      "SLA monitoring (95th, 99th percentile)",
+      "Analiza rozkładu latencji"
+    ],
+    "example": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))"
+  },
+  {
+    "function_name": "delta",
+    "category": "Range Analysis",
+    "description": "Oblicza różnicę między pierwszą i ostatnią wartością w wektorze zakresowym. Dla gauge'ów.",
+    "signature": "delta(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z gauge."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie zmian wartości w czasie",
+      "Monitoring wzrostu lub spadku gauge'ów",
+      "Analiza trendów"
+    ],
+    "example": "delta(cpu_temp_celsius{host='zeus'}[2h])"
+  },
+  {
+    "function_name": "idelta",
+    "category": "Range Analysis",
+    "description": "Oblicza różnicę między dwoma ostatnimi próbkami w wektorze zakresowym. Dla gauge'ów.",
+    "signature": "idelta(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z gauge."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Chwilowa zmiana wartości",
+      "Wykrywanie nagłych skoków"
+    ],
+    "example": "idelta(temperature[5m])"
+  },
+  {
+    "function_name": "changes",
+    "category": "Range Analysis",
+    "description": "Zwraca liczbę zmian wartości w szeregu czasowym w określonym zakresie.",
+    "signature": "changes(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wykrywanie niestabilności metryk",
+      "Liczenie zmian stanu",
+      "Identyfikacja fluktuacji"
+    ],
+    "example": "changes(up{job='my-service'}[1h])"
+  },
+  {
+    "function_name": "resets",
+    "category": "Range Analysis",
+    "description": "Zwraca liczbę resetów licznika w określonym zakresie. Dla liczników (counters).",
+    "signature": "resets(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z licznikiem."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Wykrywanie restartów aplikacji",
+      "Monitoring stabilności serwisów",
+      "Identyfikacja problemów z licznikami"
+    ],
+    "example": "resets(http_requests_total[1h])"
+  },
+  {
+    "function_name": "deriv",
+    "category": "Prediction",
+    "description": "Oblicza pochodną per-sekundową każdego szeregu czasowego float używając regresji liniowej. Dla gauge'ów.",
+    "signature": "deriv(v range-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z gauge (minimum 2 próbki)."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Obliczanie szybkości zmiany",
+      "Wykrywanie trendów wzrostowych/spadkowych",
+      "Predykcja przyszłych wartości"
+    ],
+    "example": "deriv(disk_usage_bytes[1h])"
+  },
+  {
+    "function_name": "predict_linear",
+    "category": "Prediction",
+    "description": "Przewiduje wartość szeregu czasowego za t sekund, bazując na wektorze zakresowym używając regresji liniowej. Dla gauge'ów.",
+    "signature": "predict_linear(v range-vector, t scalar)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "range-vector",
+        "required": true,
+        "description": "Wektor zakresowy z gauge."
+      },
+      {
+        "name": "t",
+        "type": "scalar",
+        "required": true,
+        "description": "Liczba sekund do przewidzenia w przód."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Predykcja zapełnienia dysku",
+      "Planowanie pojemności",
+      "Alerty o przewidywanym wyczerpaniu zasobów"
+    ],
+    "example": "predict_linear(disk_free_bytes[4h], 3600)"
+  },
+  {
+    "function_name": "label_replace",
+    "category": "Label Manipulation",
+    "description": "Dopasowuje regex do wartości etykiety źródłowej. Jeśli pasuje, wartość etykiety docelowej jest ustawiana na ekspansję replacement.",
+    "signature": "label_replace(v instant-vector, dst_label string, replacement string, src_label string, regex string)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do modyfikacji."
+      },
+      {
+        "name": "dst_label",
+        "type": "string",
+        "required": true,
+        "description": "Nazwa etykiety docelowej."
+      },
+      {
+        "name": "replacement",
+        "type": "string",
+        "required": true,
+        "description": "Wzorzec zamiany (może używać $1, $2 dla grup)."
+      },
+      {
+        "name": "src_label",
+        "type": "string",
+        "required": true,
+        "description": "Nazwa etykiety źródłowej."
+      },
+      {
+        "name": "regex",
+        "type": "string",
+        "required": true,
+        "description": "Wyrażenie regularne."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Ekstrakcja części etykiety",
+      "Transformacja nazw etykiet",
+      "Tworzenie nowych etykiet z istniejących"
+    ],
+    "example": "label_replace(up{job='api-server',service='a:c'}, 'foo', '$1', 'service', '(.*):.*')"
+  },
+  {
+    "function_name": "label_join",
+    "category": "Label Manipulation",
+    "description": "Łączy wartości wielu etykiet źródłowych używając separatora i zwraca szeregi czasowe z etykietą docelową zawierającą połączoną wartość.",
+    "signature": "label_join(v instant-vector, dst_label string, separator string, src_label_1 string, src_label_2 string, ...)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do modyfikacji."
+      },
+      {
+        "name": "dst_label",
+        "type": "string",
+        "required": true,
+        "description": "Nazwa nowej etykiety."
+      },
+      {
+        "name": "separator",
+        "type": "string",
+        "required": true,
+        "description": "Separator dla łączonych wartości."
+      },
+      {
+        "name": "src_labels",
+        "type": "string",
+        "required": true,
+        "description": "Lista etykiet źródłowych do połączenia."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Tworzenie złożonych etykiet",
+      "Łączenie metadanych",
+      "Budowanie czytelnych nazw"
+    ],
+    "example": "label_join(up{job='api-server',src1='a',src2='b'}, 'foo', ',', 'src1', 'src2')"
+  },
+  {
+    "function_name": "time",
+    "category": "Time",
+    "description": "Zwraca liczbę sekund od 1 stycznia 1970 UTC. To nie jest aktualny czas, ale czas w którym wyrażenie jest ewaluowane.",
+    "signature": "time()",
+    "parameters": [],
+    "return_type": "scalar",
+    "use_cases": [
+      "Obliczanie czasu od ostatniego zdarzenia",
+      "Alerty bazujące na czasie",
+      "Kalkulacje czasowe"
+    ],
+    "example": "time() - timestamp_of_last_backup > 86400"
+  },
+  {
+    "function_name": "vector",
+    "category": "Conversion",
+    "description": "Konwertuje skalar na wektor chwilowy z jednym elementem bez etykiet.",
+    "signature": "vector(s scalar)",
+    "parameters": [
+      {
+        "name": "s",
+        "type": "scalar",
+        "required": true,
+        "description": "Wartość skalarna."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Konwersja wartości liczbowych na wektory",
+      "Operacje wymagające wektorów"
+    ],
+    "example": "vector(100)"
+  },
+  {
+    "function_name": "scalar",
+    "category": "Conversion",
+    "description": "Jeśli wektor wejściowy ma dokładnie jeden element z próbką float, zwraca wartość tej próbki jako skalar. W przeciwnym razie zwraca NaN.",
+    "signature": "scalar(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z jednym elementem."
+      }
+    ],
+    "return_type": "scalar",
+    "use_cases": [
+      "Konwersja wektora na wartość liczbową",
+      "Użycie w obliczeniach matematycznych"
+    ],
+    "example": "scalar(up{job='my-job'})"
+  },
+  {
+    "function_name": "sort",
+    "category": "Sorting",
+    "description": "Zwraca elementy wektora posortowane według ich wartości float, rosnąco.",
+    "signature": "sort(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do sortowania."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Sortowanie wyników zapytań",
+      "Uporządkowanie metryk",
+      "Prezentacja danych"
+    ],
+    "example": "sort(node_memory_MemFree_bytes)"
+  },
+  {
+    "function_name": "sort_desc",
+    "category": "Sorting",
+    "description": "Jak sort(), ale sortuje malejąco.",
+    "signature": "sort_desc(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor do sortowania."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Sortowanie od największej do najmniejszej wartości",
+      "Ranking metryk"
+    ],
+    "example": "sort_desc(container_memory_usage_bytes)"
+  },
+  {
+    "function_name": "floor",
+    "category": "Math",
+    "description": "Zaokrągla wszystkie wartości float w dół do najbliższej liczby całkowitej.",
+    "signature": "floor(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami float."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Normalizacja wartości",
+      "Grupowanie w przedziały"
+    ],
+    "example": "floor(response_time_seconds)"
+  },
+  {
+    "function_name": "ceil",
+    "category": "Math",
+    "description": "Zaokrągla wszystkie wartości float w górę do najbliższej liczby całkowitej.",
+    "signature": "ceil(v instant-vector)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami float."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Normalizacja wartości w górę",
+      "Kalkulacje pojemności"
+    ],
+    "example": "ceil(cpu_cores_needed)"
+  },
+  {
+    "function_name": "round",
+    "category": "Math",
+    "description": "Zaokrągla wartości próbek do najbliższej liczby całkowitej. Opcjonalny parametr to_nearest pozwala określić wielokrotność.",
+    "signature": "round(v instant-vector, to_nearest=1 scalar)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami."
+      },
+      {
+        "name": "to_nearest",
+        "type": "scalar",
+        "required": false,
+        "description": "Wielokrotność do zaokrąglenia (domyślnie 1)."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Uproszczenie wartości",
+      "Zaokrąglanie do określonej precyzji"
+    ],
+    "example": "round(memory_usage_gb, 0.1)"
+  },
+  {
+    "function_name": "clamp",
+    "category": "Math",
+    "description": "Ogranicza wartości wszystkich próbek float do dolnej granicy min i górnej granicy max.",
+    "signature": "clamp(v instant-vector, min scalar, max scalar)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami."
+      },
+      {
+        "name": "min",
+        "type": "scalar",
+        "required": true,
+        "description": "Minimalna wartość."
+      },
+      {
+        "name": "max",
+        "type": "scalar",
+        "required": true,
+        "description": "Maksymalna wartość."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Ograniczanie wartości do zakresu",
+      "Normalizacja danych",
+      "Zapobieganie outlierom"
+    ],
+    "example": "clamp(cpu_usage_percent, 0, 100)"
+  },
+  {
+    "function_name": "clamp_min",
+    "category": "Math",
+    "description": "Ogranicza wartości wszystkich próbek float do dolnej granicy min.",
+    "signature": "clamp_min(v instant-vector, min scalar)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami."
+      },
+      {
+        "name": "min",
+        "type": "scalar",
+        "required": true,
+        "description": "Minimalna wartość."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Ustawianie minimalnej wartości",
+      "Zapobieganie wartościom ujemnym"
+    ],
+    "example": "clamp_min(disk_free_gb, 0)"
+  },
+  {
+    "function_name": "clamp_max",
+    "category": "Math",
+    "description": "Ogranicza wartości wszystkich próbek float do górnej granicy max.",
+    "signature": "clamp_max(v instant-vector, max scalar)",
+    "parameters": [
+      {
+        "name": "v",
+        "type": "instant-vector",
+        "required": true,
+        "description": "Wektor z wartościami."
+      },
+      {
+        "name": "max",
+        "type": "scalar",
+        "required": true,
+        "description": "Maksymalna wartość."
+      }
+    ],
+    "return_type": "instant-vector",
+    "use_cases": [
+      "Ustawianie maksymalnej wartości",
+      "Zapobieganie zbyt wysokim wartościom"
+    ],
+    "example": "clamp_max(memory_percent, 100)"
+  }
+]

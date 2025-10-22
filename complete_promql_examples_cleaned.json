@@ -1,0 +1,817 @@
+[
+  {
+    "id": "cpu_usage_avg_by_namespace",
+    "category": "CPU Monitoring",
+    "question": "Jakie było średnie zużycie CPU w przestrzeni nazw production w ciągu ostatnich 30 minut?",
+    "query_template": "avg(rate(container_cpu_usage_seconds_total{namespace=\"{{namespace}}\", container!=\"\", pod!=\"\"}[5m]))",
+    "parameters": [
+      {
+        "name": "{{namespace}}",
+        "type": "string",
+        "example": "production",
+        "required": true
+      },
+      {
+        "name": "[5m]",
+        "type": "duration",
+        "example": "5m",
+        "required": true,
+        "notes": "Okno dla rate()"
+      }
+    ],
+    "time_range_handling": "Użyj parametrów API: start/end/step. Zapytanie zwraca średnią per-second rate w danym momencie.",
+    "common_mistakes": [
+      "Zapomnienie o filtrze container!=\"\" i pod!=\"\" - może dodać metryki systemowe",
+      "Użycie sumy zamiast avg - da całkowite zużycie zamiast średniego"
+    ]
+  },
+  {
+    "id": "memory_top_pods",
+    "category": "Memory Monitoring",
+    "question": "Które 10 podów zużywa najwięcej pamięci w klastrze?",
+    "query_template": "topk({{k}}, sum(container_memory_working_set_bytes{container!=\"\", pod!=\"\"}) by (pod, namespace))",
+    "parameters": [
+      {
+        "name": "{{k}}",
+        "type": "integer",
+        "example": "10",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - zwraca aktualny stan. Dla analizy w czasie użyj max_over_time().",
+    "common_mistakes": [
+      "Użycie container_memory_usage_bytes zamiast working_set_bytes",
+      "Brak grupowania by (namespace) gdy nazwy podów mogą się powtarzać"
+    ]
+  },
+  {
+    "id": "pod_restarts_increase",
+    "category": "Pod Stability",
+    "question": "Ile razy pod auth-service zrestartował się w ciągu ostatnich 24 godzin?",
+    "query_template": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"{{namespace}}\", pod=~\"{{pod_regex}}\"}[{{duration}}]))",
+    "parameters": [
+      {
+        "name": "{{namespace}}",
+        "type": "string",
+        "example": "default",
+        "required": true
+      },
+      {
+        "name": "{{pod_regex}}",
+        "type": "regex",
+        "example": "auth-service.*",
+        "required": true
+      },
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "24h",
+        "required": true
+      }
+    ],
+    "time_range_handling": "increase() automatycznie używa zakresu [24h]. Dla API query_range użyj odpowiednich start/end.",
+    "common_mistakes": [
+      "Użycie = zamiast =~ dla nazwy poda",
+      "Zapomnienie o sum() - zwróci osobne wartości per kontener"
+    ]
+  },
+  {
+    "id": "node_not_ready",
+    "category": "Node Health",
+    "question": "Które węzły były w stanie NotReady w ostatnim tygodniu?",
+    "query_template": "kube_node_status_condition{condition=\"Ready\", status=\"false\"}[{{duration}}]",
+    "parameters": [
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "1w",
+        "required": true
+      }
+    ],
+    "time_range_handling": "KRYTYCZNE: To range vector query. Musi być wykonane przez API /query_range z start=now-1w, end=now, step=1m",
+    "common_mistakes": [
+      "Próba użycia jako instant vector bez funkcji agregującej",
+      "Nie ustawienie parametrów start/end w API"
+    ]
+  },
+  {
+    "id": "cpu_throttling",
+    "category": "CPU Monitoring",
+    "question": "Które pody doświadczają throttlingu CPU?",
+    "query_template": "sum(rate(container_cpu_cfs_throttled_seconds_total{container!=\"\", pod!=\"\"}[5m])) by (pod, namespace) > 0",
+    "parameters": [
+      {
+        "name": "[5m]",
+        "type": "duration",
+        "example": "5m",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query z filtrem > 0. Zwraca tylko pody z aktywnym throttlingiem.",
+    "common_mistakes": [
+      "Użycie increase() zamiast rate() - mniej czytelne dla throttlingu",
+      "Brak filtra > 0 - pokaże wszystkie pody nawet bez throttlingu"
+    ]
+  },
+  {
+    "id": "disk_space_prediction",
+    "category": "Capacity Planning",
+    "question": "Kiedy dysk na węźle zapełni się bazując na aktualnym trendzie?",
+    "query_template": "predict_linear(node_filesystem_free_bytes{mountpoint=\"/\", instance=\"{{node}}\"}[{{history}}], {{future_seconds}}) < {{threshold_bytes}}",
+    "parameters": [
+      {
+        "name": "{{node}}",
+        "type": "string",
+        "example": "node-1",
+        "required": true
+      },
+      {
+        "name": "{{history}}",
+        "type": "duration",
+        "example": "4h",
+        "required": true,
+        "notes": "Historia do analizy trendu"
+      },
+      {
+        "name": "{{future_seconds}}",
+        "type": "integer",
+        "example": "86400",
+        "required": true,
+        "notes": "Sekundy w przyszłość"
+      },
+      {
+        "name": "{{threshold_bytes}}",
+        "type": "integer",
+        "example": "10737418240",
+        "required": true,
+        "notes": "10GB w bajtach"
+      }
+    ],
+    "time_range_handling": "Instant query - zwraca przewidywaną wartość dla podanego czasu w przyszłości.",
+    "common_mistakes": [
+      "Zbyt krótka historia ([1h]) - nieprecyzyjna predykcja",
+      "Zbyt długi future_seconds przy krótkiej historii - duży błąd"
+    ]
+  },
+  {
+    "id": "error_rate_percentage",
+    "category": "Application Metrics",
+    "question": "Jaki procent requestów HTTP zwraca błędy 5xx?",
+    "query_template": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))) * 100",
+    "parameters": [
+      {
+        "name": "[5m]",
+        "type": "duration",
+        "example": "5m",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - zwraca aktualny error rate.",
+    "common_mistakes": [
+      "Użycie increase() zamiast rate() - błędne dla procentów",
+      "Różne zakresy [5m] w liczniku i mianowniku - niespójne dane"
+    ]
+  },
+  {
+    "id": "memory_oom_killed",
+    "category": "Memory Monitoring",
+    "question": "Które pody zostały zabite przez OOM w ostatnich 6 godzinach?",
+    "query_template": "kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"}[{{duration}}] == 1",
+    "query_corrected": "count_over_time(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"}[6h]) > 0",
+    "correction_explanation": "Zmieniono na count_over_time() > 0 aby poprawnie wykryć wystąpienia OOMKilled w zakresie czasu.",
+    "parameters": [
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "6h",
+        "required": true
+      }
+    ],
+    "time_range_handling": "count_over_time konwertuje range vector na instant vector z liczbą wystąpień.",
+    "common_mistakes": [
+      "Bezpośrednie porównanie range vector",
+      "Użycie instant vector - pokaże tylko aktualny stan"
+    ]
+  },
+  {
+    "id": "network_traffic_total",
+    "category": "Network Monitoring",
+    "question": "Jaki był całkowity ruch sieciowy (in+out) dla poda w ostatniej godzinie?",
+    "query_template": "sum(increase(container_network_receive_bytes_total{pod=\"{{pod}}\"}[{{duration}}])) + sum(increase(container_network_transmit_bytes_total{pod=\"{{pod}}\"}[{{duration}}]))",
+    "parameters": [
+      {
+        "name": "{{pod}}",
+        "type": "regex",
+        "example": "nginx.*",
+        "required": true
+      },
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "1h",
+        "required": true
+      }
+    ],
+    "time_range_handling": "increase() zwraca przyrost w podanym okresie. Dla rate per-second użyj rate().",
+    "common_mistakes": [
+      "Zapomnienie o sumowaniu receive + transmit",
+      "Różne duration dla receive i transmit - niespójne dane"
+    ]
+  },
+  {
+    "id": "deployment_replicas_availability",
+    "category": "Deployment Health",
+    "question": "Jaki procent replik deploymentu jest dostępny?",
+    "query_template": "(kube_deployment_status_replicas_available{deployment=\"{{deployment}}\"} / kube_deployment_status_replicas{deployment=\"{{deployment}}\"}) * 100",
+    "parameters": [
+      {
+        "name": "{{deployment}}",
+        "type": "string",
+        "example": "my-app",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualny stan dostępności.",
+    "common_mistakes": [
+      "Użycie rate() dla gauges - niepotrzebne i błędne",
+      "Brak obsługi dzielenia przez 0 gdy deployment nie istnieje"
+    ]
+  },
+  {
+    "id": "cpu_usage_vs_limits",
+    "category": "Resource Management",
+    "question": "Jaki procent limitów CPU wykorzystują pody w namespace?",
+    "query_template": "(sum(rate(container_cpu_usage_seconds_total{namespace=\"{{namespace}}\", container!=\"\"}[5m])) by (pod) / sum(kube_pod_container_resource_limits{namespace=\"{{namespace}}\", resource=\"cpu\"}) by (pod)) * 100",
+    "parameters": [
+      {
+        "name": "{{namespace}}",
+        "type": "string",
+        "example": "production",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualny procent wykorzystania względem limitów.",
+    "common_mistakes": [
+      "Porównywanie z requests zamiast limits",
+      "Brak tego samego grupowania w liczniku i mianowniku"
+    ]
+  },
+  {
+    "id": "persistent_volume_usage",
+    "category": "Storage Monitoring",
+    "question": "Które PersistentVolume są zapełnione w ponad 80%?",
+    "query_template": "((kubelet_volume_stats_capacity_bytes - kubelet_volume_stats_available_bytes) / kubelet_volume_stats_capacity_bytes) * 100 > {{threshold}}",
+    "parameters": [
+      {
+        "name": "{{threshold}}",
+        "type": "integer",
+        "example": "80",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualny stan wykorzystania PV.",
+    "common_mistakes": [
+      "Użycie node_filesystem zamiast kubelet_volume_stats dla PV",
+      "Zapomnienie o konwersji do procentów (* 100)"
+    ]
+  },
+  {
+    "id": "pod_count_by_namespace",
+    "category": "Cluster Overview",
+    "question": "Ile podów działa w każdej przestrzeni nazw?",
+    "query_template": "sum(kube_pod_info) by ({{grouping}})",
+    "parameters": [
+      {
+        "name": "{{grouping}}",
+        "type": "label",
+        "example": "namespace",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualna liczba podów.",
+    "common_mistakes": [
+      "Użycie count() zamiast sum() - da liczbę unique combinations, nie podów",
+      "Liczenie kube_pod_status_phase zamiast kube_pod_info"
+    ]
+  },
+  {
+    "id": "container_without_limits",
+    "category": "Best Practices",
+    "question": "Które kontenery nie mają ustawionych limitów CPU?",
+    "query_template": "count(kube_pod_container_info{container!=\"\"}) by (namespace, pod, container) unless count(kube_pod_container_resource_limits{resource=\"cpu\"}) by (namespace, pod, container)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan konfiguracji.",
+    "common_mistakes": [
+      "Użycie and zamiast unless - odwrotny efekt",
+      "Brak tego samego grupowania po obu stronach unless"
+    ]
+  },
+  {
+    "id": "hpa_scaling_events",
+    "category": "Autoscaling",
+    "question": "Ile razy HPA przeskalował deployment w górę w ostatnich 24 godzinach?",
+    "query_template": "sum(increase(kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler=\"{{hpa_name}}\"}[{{duration}}])) > 0",
+    "query_corrected": "changes(kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler=\"my-app-hpa\"}[24h])",
+    "correction_explanation": "Zmieniono na changes() bo current_replicas to gauge. changes() zlicza ile razy wartość się zmieniła.",
+    "parameters": [
+      {
+        "name": "{{hpa_name}}",
+        "type": "string",
+        "example": "my-app-hpa",
+        "required": true
+      },
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "24h",
+        "required": true
+      }
+    ],
+    "time_range_handling": "changes() zwraca liczbę zmian w podanym okresie.",
+    "common_mistakes": [
+      "Użycie increase() dla gauge",
+      "Nie rozróżnienie skalowania w górę vs w dół"
+    ]
+  },
+  {
+    "id": "node_cpu_idle",
+    "category": "Node Monitoring",
+    "question": "Jaki procent CPU na węźle jest bezczynny (idle)?",
+    "query_template": "avg(rate(node_cpu_seconds_total{mode=\"idle\", instance=\"{{node}}\"}[5m])) * 100",
+    "parameters": [
+      {
+        "name": "{{node}}",
+        "type": "string",
+        "example": "node-1",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualny procent idle CPU.",
+    "common_mistakes": [
+      "Brak avg() - zwróci osobne wartości per CPU core",
+      "Zapomnienie * 100 - wynik jako fraction zamiast procentów"
+    ]
+  },
+  {
+    "id": "request_latency_p95",
+    "category": "Application Metrics",
+    "question": "Jaki jest 95. percentyl latencji requestów HTTP?",
+    "query_template": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job=\"{{job}}\"}[5m])) by (le))",
+    "parameters": [
+      {
+        "name": "{{job}}",
+        "type": "string",
+        "example": "api-server",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - p95 z ostatnich 5 minut.",
+    "common_mistakes": [
+      "Brak by (le) - usunie informację o bucketach",
+      "Użycie increase() zamiast rate() - niepoprawne dla percentyli",
+      "Grupowanie by innych etykiet przed histogram_quantile"
+    ]
+  },
+  {
+    "id": "jobs_failed_count",
+    "category": "Job Monitoring",
+    "question": "Ile Jobów nie powiodło się w namespace w ostatnich 48 godzinach?",
+    "query_template": "sum(kube_job_status_failed{namespace=\"{{namespace}}\"} == 1)",
+    "query_corrected": "sum(increase(kube_job_status_failed{namespace=\"batch\"}[48h]))",
+    "correction_explanation": "increase() zlicza ile razy metryka przeszła do wartości 1 (failed) w podanym okresie.",
+    "parameters": [
+      {
+        "name": "{{namespace}}",
+        "type": "string",
+        "example": "batch",
+        "required": true
+      },
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "48h",
+        "required": true
+      }
+    ],
+    "time_range_handling": "increase() zwraca liczbę niepowodzeń w okresie.",
+    "common_mistakes": [
+      "Użycie instant query == 1 - pokaże tylko aktualny stan",
+      "Nie użycie sum() gdy namespace ma wiele jobów"
+    ]
+  },
+  {
+    "id": "pods_readiness_failures",
+    "category": "Pod Health",
+    "question": "Które pody mają problemy z sondą readiness?",
+    "query_template": "kube_pod_status_ready{condition=\"false\"}",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan readiness.",
+    "common_mistakes": [
+      "Mylenie condition=\"false\" z status=\"false\"",
+      "Używanie kube_pod_status_phase zamiast kube_pod_status_ready"
+    ]
+  },
+  {
+    "id": "node_memory_pressure",
+    "category": "Node Health",
+    "question": "Które węzły mają memory pressure?",
+    "query_template": "kube_node_status_condition{condition=\"MemoryPressure\", status=\"true\"} == 1",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan memory pressure.",
+    "common_mistakes": [
+      "Mylenie condition z status",
+      "Brak == 1 może zwrócić 0 wartości (inactive conditions)"
+    ]
+  },
+  {
+    "id": "node_disk_io_rate",
+    "category": "Disk I/O",
+    "question": "Jaka jest prędkość odczytu z dysku na węźle w MB/s?",
+    "query_template": "sum(rate(node_disk_read_bytes_total{instance=\"{{node}}\"}[5m])) / (1024 * 1024)",
+    "parameters": [
+      {
+        "name": "{{node}}",
+        "type": "string",
+        "example": "node-1",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualny rate odczytu.",
+    "common_mistakes": [
+      "Użycie increase() zamiast rate()",
+      "Błędna konwersja jednostek"
+    ]
+  },
+  {
+    "id": "pod_network_errors",
+    "category": "Network Monitoring",
+    "question": "Ile błędów sieciowych wystąpiło w podzie?",
+    "query_template": "sum(rate(container_network_receive_errors_total{pod=~\"{{pod}}\"}[5m])) + sum(rate(container_network_transmit_errors_total{pod=~\"{{pod}}\"}[5m]))",
+    "parameters": [
+      {
+        "name": "{{pod}}",
+        "type": "regex",
+        "example": "web.*",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - rate błędów per sekunda.",
+    "common_mistakes": [
+      "Zapomnienie o sumowaniu obu kierunków"
+    ]
+  },
+  {
+    "id": "container_restart_loop",
+    "category": "Pod Stability",
+    "question": "Które kontenery restartują się więcej niż 3 razy w ciągu ostatniej godziny?",
+    "query_template": "increase(kube_pod_container_status_restarts_total[1h]) > {{threshold}}",
+    "parameters": [
+      {
+        "name": "{{threshold}}",
+        "type": "integer",
+        "example": "3",
+        "required": true
+      }
+    ],
+    "time_range_handling": "increase() automatycznie używa zakresu [1h].",
+    "common_mistakes": [
+      "Użycie rate() - da wartości per-second trudne do interpretacji"
+    ]
+  },
+  {
+    "id": "service_endpoint_availability",
+    "category": "Service Health",
+    "question": "Ile endpointów ma service w każdej przestrzeni nazw?",
+    "query_template": "sum(kube_endpoint_address_available) by (namespace, service)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan endpointów.",
+    "common_mistakes": [
+      "Użycie kube_service zamiast kube_endpoint_address_available"
+    ]
+  },
+  {
+    "id": "cpu_overcommit_cluster",
+    "category": "Capacity Planning",
+    "question": "O ile CPU klaster jest overcommitted (limity vs pojemność)?",
+    "query_template": "sum(kube_pod_container_resource_limits{resource=\"cpu\"}) - sum(kube_node_status_capacity{resource=\"cpu\"})",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan overcommit.",
+    "common_mistakes": [
+      "Porównywanie z requests zamiast z capacity",
+      "Użycie allocatable zamiast capacity"
+    ]
+  },
+  {
+    "id": "memory_overcommit_cluster",
+    "category": "Capacity Planning",
+    "question": "O ile pamięci klaster jest overcommitted?",
+    "query_template": "sum(kube_pod_container_resource_limits{resource=\"memory\"}) - sum(kube_node_status_capacity{resource=\"memory\"})",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan memory overcommit.",
+    "common_mistakes": [
+      "Mieszanie jednostek (GB vs bajty)"
+    ]
+  },
+  {
+    "id": "node_readiness_flapping",
+    "category": "Node Health",
+    "question": "Które węzły często przechodzą między Ready i NotReady (flapping)?",
+    "query_template": "changes(kube_node_status_condition{condition=\"Ready\", status=\"true\"}[{{duration}}]) > {{threshold}}",
+    "parameters": [
+      {
+        "name": "{{duration}}",
+        "type": "duration",
+        "example": "15m",
+        "required": true
+      },
+      {
+        "name": "{{threshold}}",
+        "type": "integer",
+        "example": "2",
+        "required": true
+      }
+    ],
+    "time_range_handling": "changes() zwraca liczbę zmian w okresie.",
+    "common_mistakes": [
+      "Użycie rate() lub increase() dla gauge"
+    ]
+  },
+  {
+    "id": "statefulset_replicas_mismatch",
+    "category": "StatefulSet Health",
+    "question": "Które StatefulSets nie mają wszystkich replik gotowych?",
+    "query_template": "kube_statefulset_status_replicas_ready != kube_statefulset_status_replicas",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan replik.",
+    "common_mistakes": [
+      "Zapomnienie o StatefulSet (często monitoruje się tylko Deployments)"
+    ]
+  },
+  {
+    "id": "daemonset_desired_vs_ready",
+    "category": "DaemonSet Health",
+    "question": "Ile podów DaemonSet jest gotowych względem oczekiwanych?",
+    "query_template": "kube_daemonset_status_number_ready / kube_daemonset_status_desired_number_scheduled",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stosunek gotowych podów.",
+    "common_mistakes": [
+      "Nie monitorowanie DaemonSets w ogóle"
+    ]
+  },
+  {
+    "id": "pod_phase_distribution",
+    "category": "Cluster Overview",
+    "question": "Ile podów jest w każdej fazie (Running, Pending, Failed)?",
+    "query_template": "sum(kube_pod_status_phase) by (phase)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny rozkład faz.",
+    "common_mistakes": [
+      "Liczenie wszystkich metryk zamiast grupowania by phase"
+    ]
+  },
+  {
+    "id": "container_filesystem_usage",
+    "category": "Storage Monitoring",
+    "question": "Jaki procent filesystem wykorzystuje kontener?",
+    "query_template": "((container_fs_usage_bytes{container!=\"\"} / container_fs_limit_bytes{container!=\"\"}) * 100)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny procent wykorzystania.",
+    "common_mistakes": [
+      "Mylenie z kubelet_volume_stats dla PV"
+    ]
+  },
+  {
+    "id": "image_pull_errors",
+    "category": "Pod Health",
+    "question": "Które pody mają problemy z pobraniem obrazu?",
+    "query_template": "kube_pod_container_status_waiting_reason{reason=\"ImagePullBackOff\"}",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan.",
+    "common_mistakes": [
+      "Mylenie z ErrImagePull (inny etap tego samego problemu)"
+    ]
+  },
+  {
+    "id": "cpu_requests_vs_usage",
+    "category": "Resource Management",
+    "question": "Jaki procent zadeklarowanych requestów CPU jest faktycznie wykorzystywany?",
+    "query_template": "(sum(rate(container_cpu_usage_seconds_total{container!=\"\"}[5m])) by (pod) / sum(kube_pod_container_resource_requests{resource=\"cpu\"}) by (pod)) * 100",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny procent wykorzystania requestów.",
+    "common_mistakes": [
+      "Mylenie requests z limits"
+    ]
+  },
+  {
+    "id": "memory_requests_vs_usage",
+    "category": "Resource Management",
+    "question": "O ile więcej pamięci pody używają niż zadeklarowały w requests?",
+    "query_template": "sum(container_memory_working_set_bytes{container!=\"\"}) by (pod) - sum(kube_pod_container_resource_requests{resource=\"memory\"}) by (pod)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualna różnica w bajtach.",
+    "common_mistakes": [
+      "Użycie usage_bytes zamiast working_set_bytes"
+    ]
+  },
+  {
+    "id": "api_server_request_rate",
+    "category": "API Server",
+    "question": "Jaki jest rate requestów do API servera według verb?",
+    "query_template": "sum(rate(apiserver_request_total[5m])) by (verb)",
+    "parameters": [],
+    "time_range_handling": "Instant query - rate requestów per-second per verb.",
+    "common_mistakes": [
+      "Brak monitorowania API server metrics w ogóle"
+    ]
+  },
+  {
+    "id": "api_server_latency_p99",
+    "category": "API Server",
+    "question": "Jaki jest 99. percentyl latencji requestów do API servera?",
+    "query_template": "histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket[5m])) by (le, verb))",
+    "parameters": [],
+    "time_range_handling": "Instant query - p99 z ostatnich 5 minut.",
+    "common_mistakes": [
+      "Brak grupowania by (le) - nie zadziała histogram_quantile"
+    ]
+  },
+  {
+    "id": "etcd_db_size",
+    "category": "etcd Monitoring",
+    "question": "Jaki jest rozmiar bazy danych etcd?",
+    "query_template": "etcd_mvcc_db_total_size_in_bytes / (1024 * 1024 * 1024)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny rozmiar DB.",
+    "common_mistakes": [
+      "Nie monitorowanie etcd",
+      "Brak alertu przy >2GB"
+    ]
+  },
+  {
+    "id": "scheduler_scheduling_duration",
+    "category": "Scheduler",
+    "question": "Jak długo scheduler potrzebuje na zaplanowanie poda (p50)?",
+    "query_template": "histogram_quantile(0.5, sum(rate(scheduler_scheduling_duration_seconds_bucket[5m])) by (le))",
+    "parameters": [],
+    "time_range_handling": "Instant query - p50 z ostatnich 5 minut.",
+    "common_mistakes": [
+      "Nie monitorowanie scheduler performance"
+    ]
+  },
+  {
+    "id": "kubelet_running_pods",
+    "category": "Kubelet",
+    "question": "Ile podów uruchamia każdy kubelet (węzeł)?",
+    "query_template": "sum(kubelet_running_pods) by (instance)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualna liczba podów per węzeł.",
+    "common_mistakes": [
+      "Mylenie z kube_pod_info - inne źródło danych"
+    ]
+  },
+  {
+    "id": "container_oom_events",
+    "category": "Memory Monitoring",
+    "question": "Ile zdarzeń OOM wystąpiło w klastrze w ostatniej godzinie?",
+    "query_template": "sum(increase(kube_pod_container_status_terminated_reason{reason=\"OOMKilled\"}[1h]))",
+    "query_corrected": "sum(increase(container_oom_events_total[1h]))",
+    "correction_explanation": "container_oom_events_total to dedykowany licznik dla OOM events, bardziej precyzyjny.",
+    "parameters": [],
+    "time_range_handling": "increase() zwraca liczbę OOM w okresie.",
+    "common_mistakes": [
+      "Użycie terminated_reason zamiast dedykowanego oom counter"
+    ]
+  },
+  {
+    "id": "ingress_request_rate",
+    "category": "Ingress",
+    "question": "Jaki jest rate requestów przez Ingress Controller?",
+    "query_template": "sum(rate(nginx_ingress_controller_requests[5m])) by (host)",
+    "parameters": [],
+    "time_range_handling": "Instant query - rate requestów per host.",
+    "common_mistakes": [
+      "Próba użycia dla innego Ingress Controller (Traefik, HAProxy)"
+    ]
+  },
+  {
+    "id": "ingress_response_time",
+    "category": "Ingress",
+    "question": "Jaki jest średni czas odpowiedzi przez Ingress?",
+    "query_template": "sum(rate(nginx_ingress_controller_request_duration_seconds_sum[5m])) / sum(rate(nginx_ingress_controller_request_duration_seconds_count[5m]))",
+    "parameters": [],
+    "time_range_handling": "Instant query - średni czas w ostatnich 5 min.",
+    "common_mistakes": [
+      "Użycie tylko _sum bez dzielenia przez _count"
+    ]
+  },
+  {
+    "id": "certificate_expiry",
+    "category": "Security",
+    "question": "Które certyfikaty wygasają w ciągu najbliższych 30 dni?",
+    "query_template": "(certmanager_certificate_expiration_timestamp_seconds - time()) / (60 * 60 * 24) < {{days}}",
+    "parameters": [
+      {
+        "name": "{{days}}",
+        "type": "integer",
+        "example": "30",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - dni do wygaśnięcia w tym momencie.",
+    "common_mistakes": [
+      "Niepoprawna konwersja sekund na dni",
+      "Brak monitorowania certyfikatów"
+    ]
+  },
+  {
+    "id": "pod_qos_class_distribution",
+    "category": "Resource Management",
+    "question": "Ile podów jest w każdej klasie QoS (Guaranteed, Burstable, BestEffort)?",
+    "query_template": "sum(kube_pod_status_qos_class) by (qos_class)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny rozkład QoS.",
+    "common_mistakes": [
+      "Nie rozumienie wpływu QoS na eviction"
+    ]
+  },
+  {
+    "id": "workqueue_depth",
+    "category": "Controller Manager",
+    "question": "Jaka jest głębokość kolejki w controller-manager?",
+    "query_template": "workqueue_depth{name=\"{{queue_name}}\"}",
+    "parameters": [
+      {
+        "name": "{{queue_name}}",
+        "type": "string",
+        "example": "deployment",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualna głębokość kolejki.",
+    "common_mistakes": [
+      "Nie monitorowanie workqueue metrics"
+    ]
+  },
+  {
+    "id": "container_cpu_throttled_periods",
+    "category": "CPU Monitoring",
+    "question": "Jaki procent czasu kontener był throttlowany (CPU)?",
+    "query_template": "(rate(container_cpu_cfs_throttled_periods_total{container!=\"\"}[5m]) / rate(container_cpu_cfs_periods_total{container!=\"\"}[5m])) * 100",
+    "parameters": [],
+    "time_range_handling": "Instant query - procent throttlingu w ostatnich 5 min.",
+    "common_mistakes": [
+      "Użycie throttled_seconds zamiast periods - trudniejsza interpretacja"
+    ]
+  },
+  {
+    "id": "go_goroutines_count",
+    "category": "Go Runtime",
+    "question": "Ile goroutine działa w komponencie (leak detection)?",
+    "query_template": "go_goroutines{job=\"{{component}}\"}",
+    "parameters": [
+      {
+        "name": "{{component}}",
+        "type": "string",
+        "example": "kube-apiserver",
+        "required": true
+      }
+    ],
+    "time_range_handling": "Instant query - aktualna liczba goroutines.",
+    "common_mistakes": [
+      "Nie monitorowanie Go runtime metrics dla custom apps"
+    ]
+  },
+  {
+    "id": "http_request_size_bytes",
+    "category": "Application Metrics",
+    "question": "Jaki jest średni rozmiar requestu HTTP?",
+    "query_template": "sum(rate(http_request_size_bytes_sum[5m])) / sum(rate(http_request_size_bytes_count[5m]))",
+    "parameters": [],
+    "time_range_handling": "Instant query - średni rozmiar w ostatnich 5 min.",
+    "common_mistakes": [
+      "Próba użycia avg zamiast sum/count dla Summary"
+    ]
+  },
+  {
+    "id": "pvc_bound_status",
+    "category": "Storage Monitoring",
+    "question": "Które PersistentVolumeClaims nie są w stanie Bound?",
+    "query_template": "kube_persistentvolumeclaim_status_phase{phase!=\"Bound\"}",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualny stan PVC.",
+    "common_mistakes": [
+      "Nie monitorowanie PVC status"
+    ]
+  },
+  {
+    "id": "config_map_count",
+    "category": "Resource Count",
+    "question": "Ile ConfigMaps jest w każdej przestrzeni nazw?",
+    "query_template": "count(kube_configmap_info) by (namespace)",
+    "parameters": [],
+    "time_range_handling": "Instant query - aktualna liczba ConfigMaps.",
+    "common_mistakes": [
+      "Użycie sum zamiast count dla _info metrics"
+    ]
+  }
+]
